@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "scrcpy-mcp"
+version = "0.1.0"
+description = "Local stdio tools for documenting and checking an already-deployed Android app"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["mcp==1.29.0"]
+
+[project.optional-dependencies]
+dev = ["setuptools>=68", "wheel>=0.43"]
+test = ["anyio>=4,<5"]
+
+[project.scripts]
+scrcpy-mcp = "scrcpy_mcp.cli:main"
+scrcpy-mcp-vscode = "scrcpy_mcp.cli:vscode"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+namespaces = false
+
+[tool.setuptools.package-data]
+scrcpy_mcp = ["skills/scrcpy-mcp/SKILL.md"]
