@@ -52,6 +52,25 @@ def vscode_config(source: str, entry: dict) -> str:
     return source[:target+1] + insert + source[target+1:]
 
 
+def project_mcp_config(source: str, entry: dict) -> str:
+    """Merge our stdio entry into a project-root .mcp.json."""
+    try:
+        config = json.loads(source) if source.strip() else {}
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"Invalid .mcp.json: {exc}") from exc
+    if not isinstance(config, dict) or not isinstance(config.get("mcpServers", {}), dict):
+        raise ValueError("Expected a JSON object with an mcpServers object in .mcp.json.")
+    servers = config.setdefault("mcpServers", {})
+    if SERVER in servers:
+        existing = servers[SERVER]
+        if (not isinstance(existing, dict) or existing.get("type", "stdio") != "stdio"
+                or any(existing.get(k) != v for k, v in entry.items())):
+            raise ValueError("Existing .mcp.json scrcpy-mcp entry differs. Review it before configuring.")
+        return source
+    servers[SERVER] = {"type": "stdio", **entry}
+    return json.dumps(config, indent=2, ensure_ascii=False) + "\n"
+
+
 def codex_config(source: str, entry: dict) -> str:
     current = tomllib.loads(source).get("mcp_servers", {})
     if SERVER in current:
@@ -87,12 +106,14 @@ def configure(workspace: Path) -> None:
     entry = {"command": sys.executable, "args": args}
     skill = files("scrcpy_mcp").joinpath("skills", SERVER, "SKILL.md").read_text(encoding="utf-8")
     changes = {}
-    for name in (".vscode/mcp.json", ".codex/config.toml", ".agents/skills/scrcpy-mcp/SKILL.md"):
+    for name in (".mcp.json", ".vscode/mcp.json", ".codex/config.toml", ".agents/skills/scrcpy-mcp/SKILL.md"):
         path = workspace / name
         if not path.resolve().is_relative_to(workspace):
             raise ValueError(f"{name} points outside the workspace.")
         old = path.read_bytes().decode("utf-8-sig") if path.exists() else ""
-        if name.endswith("json"):
+        if name == ".mcp.json":
+            new = project_mcp_config(old, entry)
+        elif name == ".vscode/mcp.json":
             new = vscode_config(old, {"type": "stdio", **entry})
         elif name.endswith("toml"):
             new = codex_config(old, entry)
